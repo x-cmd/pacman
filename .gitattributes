@@ -1,0 +1,7 @@
+# Treat package artifacts and pacman databases as binary.
+*.pkg.tar.* binary
+*.db binary
+*.db.tar.gz binary
+*.files binary
+*.files.tar.gz binary
+*.sig binary
