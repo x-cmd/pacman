@@ -24,6 +24,7 @@ jobs:
         run: pacman -Sy --noconfirm --needed --disable-download-timeout git >/dev/null 2>&1 || true
       - name: 取源码
         run: |
+          git config --global --add safe.directory '*'
           git init -q .
           git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
           git fetch -q --depth=1 origin "${{ github.sha }}"
@@ -38,16 +39,16 @@ jobs:
           cp src/bin/zhhz src/zhhz.bin
           sha=$(sha256sum src/zhhz.bin | cut -d' ' -f1)
           # 打 pkg + 生成 db（repo-add 要包与 db 同目录）
-          sh /work/tools/build-pkg.sh zhhz 0.8.4 x86_64 file:///work/src/zhhz.bin "$sha" /work/rel x-cmd.db
+          sh $HOME/tools/build-pkg.sh zhhz 0.8.4 x86_64 file://$HOME/src/zhhz.bin "$sha" $HOME/rel x-cmd.db
       - name: 客户端安装
         run: |
           set -e
           # 模拟 worker：db 与包都从同一服务提供
           # （arch 镜像没有 python/busybox，用 file:// 当 Server）
-          mkdir -p /work/srv
-          cp /work/rel/x-cmd.db.tar.gz /work/srv/
-          cp /work/rel/*.pkg.tar.zst /work/srv/
-          echo "Server = file:///work/srv" > /etc/pacman.d/zhhz.conf
+          mkdir -p $HOME/srv
+          cp $HOME/rel/x-cmd.db.tar.gz $HOME/srv/
+          cp $HOME/rel/*.pkg.tar.zst $HOME/srv/
+          echo "Server = file://$HOME/srv" > /etc/pacman.d/zhhz.conf
           echo "[zhhz]" >> /etc/pacman.conf
           echo "Include = /etc/pacman.d/zhhz.conf" >> /etc/pacman.conf
           pacman -Sy --noconfirm --disable-sandbox
