@@ -1,0 +1,56 @@
+# 实验：zhhz 在 pacman 里真装一遍。
+#
+# 触发：workflow_dispatch
+#
+# pacman 的 db 里 %FILENAME% 是相对路径，客户端按 "Server URL + %FILENAME%"
+# 取包 —— 所以包要出现在 Server 指向的目录里。模拟 worker 的映射：
+#   仓（db）      → /work/srv/x-cmd.db.tar.gz
+#   包（release） → /work/srv/zhhz-0.8.4-1-x86_64.pkg.tar.zst
+name: e2e
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pacman:
+    name: pacman
+    runs-on: ubuntu-24.04
+    container: quay.io/archlinux/archlinux:latest
+    steps:
+      - name: 装工具
+        run: pacman -Sy --noconfirm --needed --disable-download-timeout >/dev/null 2>&1 || true
+      - name: 取源码
+        run: |
+          git init -q .
+          git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          git fetch -q --depth=1 origin "${{ github.sha }}"
+          git checkout -q FETCH_HEAD
+      - name: 取上游 musl 产物并打包
+        run: |
+          set -e
+          mkdir -p src
+          gh api -H "Accept: application/octet-stream" \
+            "/repos/ljh-sh/zhhz/releases/assets/$(gh api /repos/ljh-sh/zhhz/releases/tags/v0.8.4 --jq '.assets[]|select(.name=="zhhz-x86_64-unknown-linux-musl.tar.xz")|.id')" \
+            > src/zhhz.tar.xz
+          tar xf src/zhhz.tar.xz -C src
+          cp src/bin/zhhz src/zhhz.bin
+          sha=$(sha256sum src/zhhz.bin | cut -d' ' -f1)
+          # 打 pkg + 生成 db（repo-add 要包与 db 同目录）
+          sh /work/tools/build-pkg.sh zhhz 0.8.4 x86_64 file:///work/src/zhhz.bin "$sha" /work/rel x-cmd.db
+      - name: 客户端安装
+        run: |
+          set -e
+          # 模拟 worker：db 与包都从同一服务提供
+          # （arch 镜像没有 python/busybox，用 file:// 当 Server）
+          mkdir -p /work/srv
+          cp /work/rel/x-cmd.db.tar.gz /work/srv/
+          cp /work/rel/*.pkg.tar.zst /work/srv/
+          echo "Server = file:///work/srv" > /etc/pacman.d/zhhz.conf
+          echo "[zhhz]" >> /etc/pacman.conf
+          echo "Include = /etc/pacman.d/zhhz.conf" >> /etc/pacman.conf
+          pacman -Sy --noconfirm --disable-sandbox
+          pacman -S --noconfirm --disable-sandbox --needed zhhz
+          zhhz --help | head -2

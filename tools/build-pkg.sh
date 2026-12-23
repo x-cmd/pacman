@@ -37,11 +37,18 @@ rm -rf "$WORK"
 mkdir -p "$WORK/pkg/usr/bin" "$WORK/out"
 
 # 取上游二进制并校验
-if command -v curl >/dev/null 2>&1; then
-  curl -fsSL -o "$WORK/bin" "$url"
-else
-  wget -q -O "$WORK/bin" "$url"
-fi
+case "$url" in
+  file://*)
+    cp "${url#file://}" "$WORK/bin"
+    ;;
+  *)
+    if command -v curl >/dev/null 2>&1; then
+      curl -fsSL -o "$WORK/bin" "$url"
+    else
+      wget -q -O "$WORK/bin" "$url"
+    fi
+    ;;
+esac
 echo "$sha  $WORK/bin" | sha256sum -c - >/dev/null || {
   echo "上游二进制校验和不符" >&2
   exit 1
