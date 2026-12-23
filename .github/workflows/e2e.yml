@@ -40,15 +40,6 @@ jobs:
           sha=$(sha256sum src/zhhz.bin | cut -d' ' -f1)
           # 打 pkg + 生成 db（repo-add 要包与 db 同目录）
           sh tools/build-pkg.sh zhhz 0.8.4 x86_64 file://$PWD/src/zhhz.bin "$sha" rel zhhz.db
-          # 测试的是"未签名但有 db 索引"的路线：重写 db，去掉 %PGPSIG%
-          rm -rf dbwork && mkdir -p dbwork && cd dbwork
-          tar xzf ../rel/zhhz.db.tar.gz
-          for d in */; do
-            awk 'BEGIN{skip=0} /^%PGPSIG%$/ {skip=2; next} skip>0 {skip--; next} {print}' "$d/desc" > "$d/desc.new"
-            mv "$d/desc.new" "$d/desc"
-          done
-          tar czf ../rel/zhhz.db.tar.gz */
-          cd ..
       - name: 客户端安装
         run: |
           set -e
@@ -57,6 +48,9 @@ jobs:
           mkdir -p srv
           cp rel/zhhz.db.tar.gz srv/zhhz.db
           cp rel/*.pkg.tar.zst srv/
+          # 测的是"未签名但有 db 索引"的路线：关掉签名要求
+          sed -i 's/^SigLevel.*/SigLevel = Never/' /etc/pacman.conf
+          echo "SigLevel = Never" >> /etc/pacman.conf
           echo "Server = file://$PWD/srv" > /etc/pacman.d/zhhz.conf
           echo "[zhhz]" >> /etc/pacman.conf
           echo "Include = /etc/pacman.d/zhhz.conf" >> /etc/pacman.conf
