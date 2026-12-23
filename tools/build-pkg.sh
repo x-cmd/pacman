@@ -40,7 +40,7 @@ esac
 
 WORK=/work
 rm -rf "$WORK"
-mkdir -p "$WORK/pkg/usr/bin" "$WORK/out"
+mkdir -p "$WORK/pkg/usr/bin" "$out"
 
 # 取上游二进制并校验
 case "$url" in
@@ -77,13 +77,13 @@ INFO
 
 # 打成 .pkg.tar.zst
 cd "$WORK/pkg"
-bsdtar --zstd -cf "$WORK/out/${name}-${version}-1-${arch}.pkg.tar.zst" .PKGINFO usr
+bsdtar --zstd -cf "$out/${name}-${version}-1-${arch}.pkg.tar.zst" .PKGINFO usr
 
 # 加入 db（repo-add 会算 %CSIZE/%ISIZE 与文件清单）
-cd "$WORK/out"
+cd "$out"
 repo-add "$db".tar.gz *.pkg.tar.zst >/dev/null 2>&1 || {
   echo "repo-add 失败" >&2
   exit 1
 }
 
-ls -la "$WORK/out"
+ls -la "$out"
