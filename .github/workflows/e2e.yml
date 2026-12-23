@@ -39,16 +39,16 @@ jobs:
           cp src/bin/zhhz src/zhhz.bin
           sha=$(sha256sum src/zhhz.bin | cut -d' ' -f1)
           # 打 pkg + 生成 db（repo-add 要包与 db 同目录）
-          sh $HOME/tools/build-pkg.sh zhhz 0.8.4 x86_64 file://$HOME/src/zhhz.bin "$sha" $HOME/rel x-cmd.db
+          sh tools/build-pkg.sh zhhz 0.8.4 x86_64 file://$PWD/src/zhhz.bin "$sha" rel x-cmd.db
       - name: 客户端安装
         run: |
           set -e
           # 模拟 worker：db 与包都从同一服务提供
           # （arch 镜像没有 python/busybox，用 file:// 当 Server）
-          mkdir -p $HOME/srv
-          cp $HOME/rel/x-cmd.db.tar.gz $HOME/srv/
-          cp $HOME/rel/*.pkg.tar.zst $HOME/srv/
-          echo "Server = file://$HOME/srv" > /etc/pacman.d/zhhz.conf
+          mkdir -p srv
+          cp rel/x-cmd.db.tar.gz srv/
+          cp rel/*.pkg.tar.zst srv/
+          echo "Server = file://$PWD/srv" > /etc/pacman.d/zhhz.conf
           echo "[zhhz]" >> /etc/pacman.conf
           echo "Include = /etc/pacman.d/zhhz.conf" >> /etc/pacman.conf
           pacman -Sy --noconfirm --disable-sandbox
