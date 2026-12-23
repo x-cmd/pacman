@@ -46,7 +46,7 @@ jobs:
           # 模拟 worker：db 与包都从同一服务提供
           # （arch 镜像没有 python/busybox，用 file:// 当 Server）
           mkdir -p srv
-          cp rel/zhhz.db.tar.gz srv/
+          cp rel/zhhz.db.tar.gz srv/zhhz.db
           cp rel/*.pkg.tar.zst srv/
           echo "Server = file://$PWD/srv" > /etc/pacman.d/zhhz.conf
           echo "[zhhz]" >> /etc/pacman.conf
