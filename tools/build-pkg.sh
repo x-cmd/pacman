@@ -25,6 +25,12 @@ for v in "$name" "$version" "$arch" "$url" "$sha" "$out" "$db"; do
   [ -n "$v" ] || { echo "用法：build-pkg.sh <包名> <版本> <架构> <URL> <sha256> <输出目录> <db 名>" >&2; exit 1; }
 done
 
+# 输出目录转绝对路径 —— 脚本内部会 cd，相对路径会失效
+case "$out" in
+  /*) ;;
+  *) out="$PWD/$out" ;;
+esac
+
 # repo-add 只能在宿主架构上跑
 host_arch=$(uname -m)
 case "$arch" in
