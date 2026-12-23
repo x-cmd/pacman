@@ -21,7 +21,7 @@ jobs:
     container: quay.io/archlinux/archlinux:latest
     steps:
       - name: 装工具
-        run: pacman -Sy --noconfirm --needed --disable-download-timeout >/dev/null 2>&1 || true
+        run: pacman -Sy --noconfirm --needed --disable-download-timeout git >/dev/null 2>&1 || true
       - name: 取源码
         run: |
           git init -q .
@@ -32,9 +32,8 @@ jobs:
         run: |
           set -e
           mkdir -p src
-          gh api -H "Accept: application/octet-stream" \
-            "/repos/ljh-sh/zhhz/releases/assets/$(gh api /repos/ljh-sh/zhhz/releases/tags/v0.8.4 --jq '.assets[]|select(.name=="zhhz-x86_64-unknown-linux-musl.tar.xz")|.id')" \
-            > src/zhhz.tar.xz
+          curl -fsSL -o src/zhhz.tar.xz \
+            https://github.com/ljh-sh/zhhz/releases/download/v0.8.4/zhhz-x86_64-unknown-linux-musl.tar.xz
           tar xf src/zhhz.tar.xz -C src
           cp src/bin/zhhz src/zhhz.bin
           sha=$(sha256sum src/zhhz.bin | cut -d' ' -f1)
