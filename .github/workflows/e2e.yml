@@ -64,7 +64,7 @@ jobs:
           set -e
           docker run --rm --platform linux/arm64 \
             -v "$PWD:/repo" -w /repo \
-            archlinuxarm/archlinux:latest sh -e -c '
+            arm64v8/archlinux:latest sh -e -c '
               pacman -Sy --noconfirm --needed --disable-download-timeout curl git bash
               cat > /etc/pacman.conf <<CONF
               [options]
