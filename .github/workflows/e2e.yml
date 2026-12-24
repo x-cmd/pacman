@@ -1,59 +1,81 @@
-# 实验：zhhz 在 pacman 里真装一遍。
+# 端到端测试：**从线上仓装上、真跑起来、断言输出**。
 #
-# 触发：workflow_dispatch
+# 平台：
+#   linux-amd64  —— archlinux 容器（pacman）
+#   linux-arm64  —— 同上，arm64 容器
 #
 # pacman 的 db 里 %FILENAME% 是相对路径，客户端按 "Server URL + %FILENAME%"
-# 取包 —— 所以包要出现在 Server 指向的目录里。模拟 worker 的映射：
-#   仓（db）      → /work/srv/x-cmd.db.tar.gz
-#   包（release） → /work/srv/zhhz-0.8.4-1-x86_64.pkg.tar.zst
+# 取包 —— 包由 worker 按映射表 302 到 release。
 name: e2e
 
 on:
+  push:
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  pacman:
-    name: pacman
-    runs-on: ubuntu-24.04
-    container: quay.io/archlinux/archlinux:latest
+  linux-amd64:
+    runs-on: ubuntu-latest
+    container:
+      image: quay.io/archlinux/archlinux:latest
     steps:
-      - name: 装工具
-        run: pacman -Sy --noconfirm --needed --disable-download-timeout git >/dev/null 2>&1 || true
-      - name: 取源码
-        run: |
-          git config --global --add safe.directory '*'
-          git init -q .
-          git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
-          git fetch -q --depth=1 origin "${{ github.sha }}"
-          git checkout -q FETCH_HEAD
-      - name: 取上游 musl 产物并打包
+      - uses: actions/checkout@v4
+
+      - name: 装依赖
+        run: pacman -Sy --noconfirm --needed --disable-download-timeout curl git bash
+
+      - name: 配源并安装
         run: |
           set -e
-          mkdir -p src
-          curl -fsSL -o src/zhhz.tar.xz \
-            https://github.com/ljh-sh/zhhz/releases/download/v0.8.4/zhhz-x86_64-unknown-linux-musl.tar.xz
-          tar xf src/zhhz.tar.xz -C src
-          cp src/bin/zhhz src/zhhz.bin
-          sha=$(sha256sum src/zhhz.bin | cut -d' ' -f1)
-          # 打 pkg + 生成 db（repo-add 要包与 db 同目录）
-          sh tools/build-pkg.sh zhhz 0.8.4 x86_64 file://$PWD/src/zhhz.bin "$sha" rel zhhz.db
-      - name: 客户端安装
+          cat > /etc/pacman.conf <<'CONF'
+          [options]
+          Architecture = x86_64
+          SigLevel = Never
+          LocalFileSigLevel = Never
+          [x-cmd]
+          Server = https://www.x-cmd.com/pacman/
+          CONF
+          pacman -Sy --noconfirm --config /etc/pacman.conf
+          pacman -S --noconfirm --config /etc/pacman.conf spinip token-actuary zhhz
+
+      - name: 跑起来并断言
         run: |
           set -e
-          # 模拟 worker：db 与包都从同一服务提供
-          # （arch 镜像没有 python/busybox，用 file:// 当 Server）
-          mkdir -p srv
-          cp rel/zhhz.db.tar.gz srv/zhhz.db
-          cp rel/*.pkg.tar.zst srv/
-          # 测的是"未签名但有 db 索引"的路线：关掉签名要求
-          sed -i 's/^SigLevel.*/SigLevel = Never/' /etc/pacman.conf
-          echo "SigLevel = Never" >> /etc/pacman.conf
-          echo "Server = file://$PWD/srv" > /etc/pacman.d/zhhz.conf
-          echo "[zhhz]" >> /etc/pacman.conf
-          echo "Include = /etc/pacman.d/zhhz.conf" >> /etc/pacman.conf
-          pacman -Sy --noconfirm --disable-sandbox
-          pacman -S --noconfirm --disable-sandbox --needed zhhz
-          zhhz --help | head -2
+          sh tools/assert-version.sh spinip 0.4.1
+          sh tools/assert-version.sh token-actuary 0.1.2
+          sh tools/assert-version.sh zhhz 0.8.4
+          printf '简体中文\n' | zhhz --from cn-s --to cn-tw > /tmp/out.txt
+          grep -q '簡體中文' /tmp/out.txt || { echo "FAIL: 转换结果不对：$(cat /tmp/out.txt)"; exit 1; }
+          echo "OK: zhhz 转换 简体中文 → $(cat /tmp/out.txt)"
+
+  linux-arm64:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: arm64 容器里装 + 跑 + 断言
+        run: |
+          set -e
+          docker run --rm --platform linux/arm64 \
+            -v "$PWD:/repo" -w /repo \
+            quay.io/archlinux/archlinux:latest sh -e -c '
+              pacman -Sy --noconfirm --needed --disable-download-timeout curl git bash
+              cat > /etc/pacman.conf <<CONF
+              [options]
+              Architecture = aarch64
+              SigLevel = Never
+              LocalFileSigLevel = Never
+              [x-cmd]
+              Server = https://www.x-cmd.com/pacman/
+              CONF
+              pacman -Sy --noconfirm --config /etc/pacman.conf
+              pacman -S --noconfirm --config /etc/pacman.conf spinip token-actuary zhhz
+              sh tools/assert-version.sh spinip 0.4.1
+              sh tools/assert-version.sh token-actuary 0.1.2
+              sh tools/assert-version.sh zhhz 0.8.4
+              printf "简体中文\n" | zhhz --from cn-s --to cn-tw > /tmp/out.txt
+              grep -q "簡體中文" /tmp/out.txt || { echo "FAIL: 转换结果不对"; exit 1; }
+              echo "OK: arm64 也跑通了"
+            '
