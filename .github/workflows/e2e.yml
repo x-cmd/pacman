@@ -2,7 +2,10 @@
 #
 # 平台：
 #   linux-amd64  —— archlinux 容器（pacman）
-#   linux-arm64  —— 同上，arm64 容器
+#
+# 为什么没有 arm64：archlinux 官方镜像只有 amd64（aarch64 是 archlinuxarm），
+# 而且**我们只发 x86_64 的 pacman 包**（db 一个包名只能一个版本条目，
+# 同名不同架构会互相覆盖）⇒ 这个生态就是 x86_64 的。
 #
 # pacman 的 db 里 %FILENAME% 是相对路径，客户端按 "Server URL + %FILENAME%"
 # 取包 —— 包由 worker 按映射表 302 到 release。
@@ -49,37 +52,3 @@ jobs:
           printf '简体中文\n' | zhhz --from cn-s --to cn-tw > /tmp/out.txt
           grep -q '簡體中文' /tmp/out.txt || { echo "FAIL: 转换结果不对：$(cat /tmp/out.txt)"; exit 1; }
           echo "OK: zhhz 转换 简体中文 → $(cat /tmp/out.txt)"
-
-  linux-arm64:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: 注册 qemu（runner 默认不带 arm64 的 binfmt）
-        run: |
-          sudo docker run --privileged --rm tonistiigi/binfmt --install arm64
-
-      - name: arm64 容器里装 + 跑 + 断言
-        run: |
-          set -e
-          docker run --rm --platform linux/arm64 \
-            -v "$PWD:/repo" -w /repo \
-            arm64v8/archlinux:latest sh -e -c '
-              pacman -Sy --noconfirm --needed --disable-download-timeout curl git bash
-              cat > /etc/pacman.conf <<CONF
-              [options]
-              Architecture = aarch64
-              SigLevel = Never
-              LocalFileSigLevel = Never
-              [x-cmd]
-              Server = https://www.x-cmd.com/pacman/
-              CONF
-              pacman -Sy --noconfirm --config /etc/pacman.conf
-              pacman -S --noconfirm --config /etc/pacman.conf spinip token-actuary zhhz
-              sh tools/assert-version.sh spinip 0.4.1
-              sh tools/assert-version.sh token-actuary 0.1.2
-              sh tools/assert-version.sh zhhz zhhz
-              printf "简体中文\n" | zhhz --from cn-s --to cn-tw > /tmp/out.txt
-              grep -q "簡體中文" /tmp/out.txt || { echo "FAIL: 转换结果不对"; exit 1; }
-              echo "OK: arm64 也跑通了"
-            '
