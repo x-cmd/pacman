@@ -1,29 +1,27 @@
-# 给本仓的索引签名 —— 并把**包本身**也签了。
+# 把**工厂造好的包**签了，并收录进 pacman 生态。
 #
-# 零 uses: —— 不用任何 action（含自家的），也没有第三方供应链面；
-# workflow 就是纯 shell，人人可读可审。
+# 分工：
+#   工厂（x-cmd-pkgbuild/<pkg>）造包 —— **不签名**（私钥搬不动：GitHub 的 secret
+#   只写不可读，签名的动作只能在有钥匙的仓里做）。
+#   本仓（signer）负责：取包 → **签包** → 传回来源 release → 建 db → 收录。
 #
-# 触发：只有 workflow_dispatch（需要 write 权限，陌生人触发不了）
-#      —— 不用 issue_comment / pull_request_target（公开仓里任何人都能触发，那等于把钥匙摆在陌生人面前）
-#
-# 密钥：**仓库级** secret X_CMD_SIGN_KEY（armored GPG 私钥）
-#      —— 私钥只在 CI 里，本机不落盘。
-#
-# 为什么包也要签：`SigLevel = Required` 会去取 **<包名>.sig** ——
-# 包没签，pacman 直接不装（之前文档里让用户写 `Optional TrustAll`
-# 那是把问题藏起来）。pacman-key 没有 --sign，用 gpg 出分离签名。
+# 跨 org 上传：工厂仓在另一个 org（x-cmd-pkgbuild），仓库自带的 GITHUB_TOKEN
+# 只对自己的仓有效 ⇒ 用 GitHub App（PKG_PUBLISH_SIGNER）换 installation token。
 #
 # 产物：
-#   x-cmd.db / x-cmd.db.sig    索引与它的签名
-#   packages.json              映射表：<包名> / <包名>.sig → 本仓 release 的资产
-#   release <tag>              **签好的**包与 .sig（客户端拿到的就是这些）
+#   <base>.x-cmd-signed.pkg.tar.zst        签好的包
+#   <base>.x-cmd-signed.pkg.tar.zst.sig    它的分离签名
+#   x-cmd.db / x-cmd.db.sig                索引与它的签名
+#   packages.json                          映射表：<原名> / <原名>.sig → 资产 URL
+#
+# 触发：workflow_dispatch（需要 write 权限，陌生人触发不了）
 name: sign-index
 
 on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "产物所在的 release tag"
+        description: "工厂产物的 release tag"
         required: false
         default: spinip-0.5.0
 
@@ -50,21 +48,23 @@ jobs:
           git fetch -q --depth=1 origin "$GITHUB_SHA"
           git checkout -q FETCH_HEAD
 
-      - name: 取产物（包在 release 里，不进本仓）
+      - name: 取产物（未签名）
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -e
-          mkdir -p dist/pkgs
-          # 只取 x86_64 的（这个生态只发 x86_64）：repo-add 遇到同名不同架构
-          # 会当成重复而报错
+          mkdir -p dist/factory dist/own
+          # 工厂的（x-cmd-pkgbuild/<pkg>）—— 未签名
           gh release download "${{ inputs.tag || 'spinip-0.5.0' }}" --repo 'x-cmd-pkgbuild/spinip' \
-            --pattern '*.pkg.tar.zst' --dir dist/pkgs || true
-          # 历史产物仍在本仓的 release 里（迁移完就能去掉这一条）
+            --pattern '*.pkg.tar.zst' --dir dist/factory || true
+          # 本仓历史产物（还在老 release 里）—— 未签名
           gh release download "x-cmd-0.9.9" --repo "$GITHUB_REPOSITORY" \
             --pattern '*-x86_64.pkg.tar.zst' \
-            --pattern 'x-cmd_*.pkg.tar.zst' --dir dist/pkgs || true
-          ls dist/pkgs
+            --pattern 'x-cmd_*.pkg.tar.zst' --dir dist/own || true
+          # **只留未签好的**（通配会把上一轮签好的也抓回来 ⇒ 再签就叠成两层）
+          find dist/factory dist/own -name '*.x-cmd-signed.pkg.tar.zst' -delete
+          find dist/factory dist/own -name '*.x-cmd-signed.pkg.tar.zst.sig' -delete
+          ls dist/factory dist/own
 
       - name: 签包（客户端要 <包名>.sig）
         env:
@@ -80,30 +80,80 @@ jobs:
           FPR=$(gpg --batch --list-secret-keys --with-colons | awk -F: '/^fpr:/ {print $10; exit}')
           [ -n "$FPR" ] || { echo "取不到密钥指纹" >&2; exit 1; }
           echo "签名钥匙：$FPR"
-          for f in dist/pkgs/*.pkg.tar.zst; do
-            gpg --batch --yes -u "$FPR" --detach-sign -o "$f.sig" "$f"
-            echo "  签了 $(basename "$f")"
+          for f in dist/factory/*.pkg.tar.zst dist/own/*.pkg.tar.zst; do
+            [ -e "$f" ] || continue
+            base="${f%.pkg.tar.zst}"
+            gpg --batch --yes -u "$FPR" --detach-sign -o "$base.x-cmd-signed.pkg.tar.zst.sig" "$f"
+            mv "$f" "$base.x-cmd-signed.pkg.tar.zst"
+            echo "  签了 $(basename "$base.x-cmd-signed.pkg.tar.zst")"
           done
 
-      - name: 上传签好的包（连同 .sig）
+      - name: 传回工厂的 release（跨 org ⇒ 用 App 令牌）
         env:
-          GH_TOKEN: ${{ github.token }}
+          APP_CLIENT_ID: ${{ secrets.PKG_PUBLISH_SIGNER_GITHUB_APP_CLIENT_ID }}
+          APP_PRIVATE_KEY: ${{ secrets.PKG_PUBLISH_SIGNER_GITHUB_APP_PRIVATE_KEY }}
           TAG: ${{ inputs.tag }}
         run: |
           set -e
-          TAG="${TAG:-spinip-0.5.0}"
-          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
-            || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" \
-                 --title "签好的 pacman 包 $TAG" --notes "由 sign-index workflow 生成"
-          gh release upload "$TAG" dist/pkgs/*.pkg.tar.zst dist/pkgs/*.pkg.tar.zst.sig \
-            --repo "$GITHUB_REPOSITORY" --clobber
-          echo "已上传到 release $TAG"
+          ls dist/factory/*.x-cmd-signed.pkg.tar.zst >/dev/null 2>&1 || { echo "没有要传的（跳过）"; exit 0; }
+          token="$(sh tools/app-token.sh x-cmd-pkgbuild/spinip)"
+          rel=$(curl -fsSL -H "Authorization: Bearer $token" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/x-cmd-pkgbuild/spinip/releases/tags/${TAG:-spinip-0.5.0}")
+          rel_id=$(printf '%s' "$rel" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
+          for f in dist/factory/*.x-cmd-signed.pkg.tar.zst dist/factory/*.x-cmd-signed.pkg.tar.zst.sig; do
+            [ -e "$f" ] || continue
+            name=$(basename "$f")
+            # 同名的先删（GitHub 不许覆盖同名资产）
+            old_id=$(curl -fsSL -H "Authorization: Bearer $token" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/x-cmd-pkgbuild/spinip/releases/tags/${TAG:-spinip-0.5.0}" \
+              | python3 -c '
+          import json, sys
+          for a in json.load(sys.stdin)["assets"]:
+              if a["name"] == sys.argv[1]:
+                  print(a["id"]); break
+          ' "$name")
+            [ -n "$old_id" ] && curl -fsSL -X DELETE -H "Authorization: Bearer $token" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/x-cmd-pkgbuild/spinip/releases/assets/$old_id" || true
+            echo "== 上传 $name"
+            curl -sSL -w '\nHTTP %{http_code}\n' -X POST \
+              -H "Authorization: Bearer $token" \
+              -H "Accept: application/vnd.github+json" \
+              -H "Content-Type: application/octet-stream" \
+              "https://uploads.github.com/repos/x-cmd-pkgbuild/spinip/releases/$rel_id/assets?name=$name" \
+              --data-binary @"$f"
+          done
 
-      - name: 生成索引
+      - name: 传回本仓的 release（历史产物）
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          ./tools/make-index.sh dist/pkgs
+          set -e
+          ls dist/own/*.x-cmd-signed.pkg.tar.zst >/dev/null 2>&1 || { echo "没有要传的（跳过）"; exit 0; }
+          for f in dist/own/*.x-cmd-signed.pkg.tar.zst dist/own/*.x-cmd-signed.pkg.tar.zst.sig; do
+            [ -e "$f" ] || continue
+            gh release upload "x-cmd-0.9.9" "$f" --repo "$GITHUB_REPOSITORY" --clobber
+            echo "  传了 $(basename "$f")"
+          done
+
+      - name: 生成索引（用签好的文件，但**原名**进 db）
+        run: |
+          set -e
+          mkdir -p dist/db
+          # db 里的 %FILENAME% 必须是**原名**（客户端按 Server + %FILENAME% 取包）
+          # 但文件内容是签好的那一份 ⇒ 协议路径不变，字节是签过的
+          for f in dist/factory/*.x-cmd-signed.pkg.tar.zst dist/own/*.x-cmd-signed.pkg.tar.zst; do
+            [ -e "$f" ] || continue
+            base=$(basename "$f")
+            orig="${base%.x-cmd-signed.pkg.tar.zst}.pkg.tar.zst"
+            cp "$f" "dist/db/$orig"
+          done
+          ls dist/db
+          ./tools/make-index.sh dist/db
           # 包本体不进本仓 ⇒ 生成完清掉
-          rm -f dist/pkgs/*.pkg.tar.zst dist/pkgs/*.pkg.tar.zst.sig
+          rm -f dist/db/*.pkg.tar.zst
 
       - name: 签名
         env:
@@ -120,31 +170,52 @@ jobs:
           git commit -m "签名：更新索引" || exit 0
           git push origin HEAD:main
 
-      - name: 更新映射表（协议路径 → 本仓 release 的资产）
+      - name: 更新映射表（协议路径 → 签好那个资产的 release URL）
         env:
           GH_TOKEN: ${{ github.token }}
+          APP_CLIENT_ID: ${{ secrets.PKG_PUBLISH_SIGNER_GITHUB_APP_CLIENT_ID }}
+          APP_PRIVATE_KEY: ${{ secrets.PKG_PUBLISH_SIGNER_GITHUB_APP_PRIVATE_KEY }}
           TAG: ${{ inputs.tag }}
         run: |
           set -e
           python3 - <<'PY'
           import json, os, pathlib, subprocess
           tag = os.environ.get("TAG", "spinip-0.5.0")
-          out = subprocess.run(["gh", "release", "view", tag, "--repo", "x-cmd/pacman",
-                                "--json", "assets"], capture_output=True, text=True, check=True).stdout
-          assets = json.loads(out)["assets"]
-          base = f"https://github.com/x-cmd/pacman/releases/download/{tag}/"
+          app_token = subprocess.run(
+              ["sh", "tools/app-token.sh", "x-cmd-pkgbuild/spinip"],
+              capture_output=True, text=True, check=True).stdout.strip()
+          def assets(repo, tag, token=None):
+              env = {**os.environ}
+              if token:
+                  env["GH_TOKEN"] = token
+              out = subprocess.run(["gh", "release", "view", tag, "--repo", repo, "--json", "assets"],
+                                   capture_output=True, text=True, check=True, env=env).stdout
+              return json.loads(out)["assets"]
           mapping = {}
-          for a in assets:
-              fn = a["name"]
-              # 包与它的 .sig 都要能被客户端取到（客户端按 <包名>.sig 找签名）
-              if fn.endswith(".pkg.tar.zst") or fn.endswith(".pkg.tar.zst.sig"):
-                  mapping[fn] = base + fn
+          def take(fn, url):
+              # 只认**一份**签好的：名字里 .x-cmd-signed 只出现一次
+              if ".x-cmd-signed" not in fn:
+                  return
+              orig = fn.replace(".x-cmd-signed", "", 1)
+              if ".x-cmd-signed" in orig:
+                  return
+              # 协议路径用**原名**（客户端按 db 里的 %FILENAME% 来取）
+              mapping[orig] = url
+          for a in assets("x-cmd-pkgbuild/spinip", tag, app_token):
+              take(a["name"], a["url"])
+          for a in assets("x-cmd/pacman", "x-cmd-0.9.9"):
+              take(a["name"], a["url"])
           p = pathlib.Path("packages.json")
           d = json.loads(p.read_text()) if p.exists() else {"pacman": {}}
-          d["pacman"].update(mapping)
+          # 清掉历史垃圾键
+          d["pacman"] = {k: v for k, v in d["pacman"].items() if ".x-cmd-signed" not in k}
+          for orig, url in mapping.items():
+              d["pacman"][orig] = url
           d["pacman"] = dict(sorted(d["pacman"].items()))
           p.write_text(json.dumps(d, indent=2) + "\n")
-          print(f"映射 {len(mapping)} 条")
+          print(f"映射更新 {len(mapping)} 条")
+          for orig, url in sorted(mapping.items()):
+              print("  ", orig, "→", url)
           PY
           # 映射表不进仓 ⇒ 客户端 302 不到包
           git config user.name "edwinjhlee"
