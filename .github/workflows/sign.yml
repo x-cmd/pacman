@@ -93,7 +93,7 @@ jobs:
           mkdir -p dist/db
           # db 里的 %FILENAME% 必须是**原名**（客户端按 Server + %FILENAME% 取包）
           # 但文件内容是签好的那一份 ⇒ 协议路径不变，字节是签过的
-          # pacman 用**分离签名**（<包名>.sig）⇒ 包本身不签名，名字也不变
+          # pacman 用**分离签名**（<包名>.sig）⇒ 包本身不改名
           for f in dist/stage/*.pkg.tar.zst; do
             [ -e "$f" ] || continue
             cp "$f" "dist/db/$(basename "$f")"
