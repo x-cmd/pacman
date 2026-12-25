@@ -193,6 +193,9 @@ jobs:
               return json.loads(out)["assets"]
           mapping = {}
           def take(fn, url):
+              # 只认**本生态格式**的（同一个工厂 release 里还有别的生态的资产）
+              if not (fn.endswith(".pkg.tar.zst") or fn.endswith(".pkg.tar.zst.sig")):
+                  return
               # 只认**一份**签好的：名字里 .x-cmd-signed 只出现一次
               if ".x-cmd-signed" not in fn:
                   return
