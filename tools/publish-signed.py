@@ -95,6 +95,19 @@ def upload(repo, tag, path, token):
         return json.load(r)
 
 
+def delete_asset(repo, tag, name, token):
+    """删掉 release 里的某个资产（同名不留两份）。"""
+    rel = api_get(f"https://api.github.com/repos/{repo}/releases/tags/{tag}", token)
+    for a in rel["assets"]:
+        if a["name"] == name:
+            run(["curl", "-fsSL", "-X", "DELETE",
+                 "-H", f"Authorization: Bearer {token}",
+                 "-H", "Accept: application/vnd.github+json",
+                 f"https://api.github.com/repos/{repo}/releases/assets/{a['id']}"])
+            return True
+    return False
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--facts", required=True)
@@ -170,6 +183,10 @@ def main():
                     print(f"传 {pkg} {out_name} → {build_repo}")
                     res = upload(build_repo, tag, signed, token_for(build_repo))
                     out_url = res["browser_download_url"]
+                    # **把未签名的那份删掉** ⇒ release 里每个格式只有一份
+                    # （留两份只差一个后缀 ⇒ 谁拿到哪份说不清 ⇒ 混乱）
+                    delete_asset(build_repo, tag, fn, token_for(build_repo))
+                    print(f"  删掉未签名的那份：{fn}")
                 elif args.sign == "gpg":
                     # 分离签名（pacman）：**包本身不签名**，签名是 <包名>.sig
                     sig = stage / (fn + ".sig")
