@@ -50,14 +50,24 @@ sudo pacman -S spinip=0.3.0
 
 ## Install (Arch Linux)
 
-Append the repository to `/etc/pacman.conf`:
+Trust the signing key first (the database is signed):
+
+```sh
+sudo pacman-key --init
+curl -fsSL https://www.x-cmd.com/pacman/keys/x-cmd-official-signkey.asc \
+  -o /tmp/x-cmd-signkey.asc
+sudo pacman-key --add /tmp/x-cmd-signkey.asc
+sudo pacman-key --lsign-key 090ECB93E0F23E2E2977B60DA3C6C63357E361B5
+```
+
+Then add the repository to `/etc/pacman.conf` (the database must verify):
 
 ```sh
 sudo tee -a /etc/pacman.conf >/dev/null <<'EOF'
 
 [x-cmd]
 Server = https://www.x-cmd.com/pacman/
-SigLevel = Optional TrustAll
+SigLevel = Required
 EOF
 ```
 
