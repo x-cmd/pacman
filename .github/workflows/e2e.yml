@@ -45,8 +45,8 @@ jobs:
           [x-cmd]
           Server = https://www.x-cmd.com/pacman/
           CONF
-          pacman -Sy --noconfirm --config /etc/pacman.conf
-          pacman -S --noconfirm --config /etc/pacman.conf spinip token-actuary zhhz
+          pacman -Sy --noconfirm --disable-download-timeout --config /etc/pacman.conf
+          pacman -S --noconfirm --disable-download-timeout --config /etc/pacman.conf spinip token-actuary zhhz
 
       - name: 跑起来并断言
         run: |
