@@ -210,10 +210,9 @@ jobs:
               take(a["name"], a["url"])
           p = pathlib.Path("packages.json")
           d = json.loads(p.read_text()) if p.exists() else {"pacman": {}}
-          # 清掉历史垃圾键
-          d["pacman"] = {k: v for k, v in d["pacman"].items() if ".x-cmd-signed" not in k}
-          for orig, url in mapping.items():
-              d["pacman"][orig] = url
+          # **整段重建**（不是合并）⇒ 别的生态的条目不会混进来
+          # （同一个工厂 release 里还有 rpm/apk/deb 的资产）
+          d["pacman"] = dict(sorted(mapping.items()))
           d["pacman"] = dict(sorted(d["pacman"].items()))
           p.write_text(json.dumps(d, indent=2) + "\n")
           print(f"映射更新 {len(mapping)} 条")
