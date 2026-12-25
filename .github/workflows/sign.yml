@@ -64,7 +64,8 @@ jobs:
         env:
           X_CMD_SIGN_KEY: ${{ secrets.X_CMD_SIGN_KEY }}
         run: |
-          ./tools/sign.sh detach x-cmd.db.tar.gz.sig x-cmd.db.tar.gz
+          # 客户端找的是 <db>.sig ⇒ 签 x-cmd.db（内容与 .tar.gz 相同）
+          ./tools/sign.sh detach x-cmd.db.sig x-cmd.db
 
       - name: 提交
         run: |

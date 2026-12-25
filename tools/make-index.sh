@@ -24,6 +24,9 @@ docker run --rm -v "$PKGDIR:/pkgs" "$ARCH_IMAGE" sh -c '
     ln -sf x-cmd.files.tar.gz x-cmd.files
 '
 
-# 索引回仓根（客户端从 <host>/pacman/x-cmd.db.tar.gz 取）
+# 索引回仓根。客户端取的是 **x-cmd.db**（不是 .tar.gz）⇒ 给一份真文件
+# （符号链接在 Pages 上不保证被发布）
 cp "$PKGDIR"/x-cmd.db.tar.gz "$PKGDIR"/x-cmd.files.tar.gz .
-ls -l x-cmd.db.tar.gz x-cmd.files.tar.gz
+cp "$PKGDIR"/x-cmd.db.tar.gz ./x-cmd.db
+cp "$PKGDIR"/x-cmd.files.tar.gz ./x-cmd.files
+ls -l x-cmd.db x-cmd.db.tar.gz x-cmd.db.sig 2>/dev/null || true
