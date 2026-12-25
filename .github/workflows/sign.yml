@@ -222,6 +222,8 @@ jobs:
           # 映射表不进仓 ⇒ 客户端 302 不到包
           git config user.name "edwinjhlee"
           git config user.email "edwin.jh.lee@gmail.com"
+          # 远端可能已经前进（别的 workflow 也往 main 提交）⇒ 先拉再推
+          git pull -q --rebase origin main || true
           git add packages.json
           git commit -m "pacman：映射表指向签好的包" || exit 0
           git push origin HEAD:main
