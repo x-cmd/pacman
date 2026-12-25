@@ -6,12 +6,17 @@
 # 触发：只有 workflow_dispatch（需要 write 权限，陌生人触发不了）
 #      —— 不用 issue_comment / pull_request_target（公开仓里任何人都能触发，那等于把钥匙摆在陌生人面前）
 #
-# 密钥：environment 级 secret X_CMD_SIGN_KEY（armored GPG 私钥）
-#      签名 job 声明 environment: signing → 可在仓库设置里加"required reviewers"当人工闸门
+# 密钥：**仓库级** secret X_CMD_SIGN_KEY（armored GPG 私钥）
+#      —— 私钥只在 CI 里，本机不落盘。
 name: sign-index
 
 on:
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "产物所在的 release tag"
+        required: false
+        default: x-cmd-0.9.9
 
 permissions:
   contents: read
@@ -19,7 +24,6 @@ permissions:
 jobs:
   sign:
     runs-on: ubuntu-24.04
-    environment: signing
     permissions:
       contents: write
     steps:
@@ -35,10 +39,25 @@ jobs:
           git fetch -q --depth=1 origin "$GITHUB_SHA"
           git checkout -q FETCH_HEAD
 
+      - name: 取产物（包在 release 里，不进本仓）
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          mkdir -p dist/pkgs
+          gh release download "${{ inputs.tag || 'x-cmd-0.9.9' }}" --repo "$GITHUB_REPOSITORY" \
+            --pattern '*.pkg.tar.zst' --dir dist/pkgs
+          ls dist/pkgs
+
       - name: 生成索引
-        run: ./tools/make-index.sh
+        run: |
+          ./tools/make-index.sh dist/pkgs
+          # 包本体不进本仓 ⇒ 生成完清掉
+          rm -rf dist/pkgs/*.pkg.tar.zst
 
       - name: 签名
+        env:
+          X_CMD_SIGN_KEY: ${{ secrets.X_CMD_SIGN_KEY }}
         run: |
           ./tools/sign.sh detach x-cmd.db.tar.gz.sig x-cmd.db.tar.gz
 
