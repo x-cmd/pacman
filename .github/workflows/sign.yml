@@ -50,9 +50,11 @@ jobs:
           # 只取 x86_64 的（这个生态只发 x86_64）：repo-add 遇到同名不同架构
           # 会当成重复而报错
           gh release download "${{ inputs.tag || 'spinip-0.5.0' }}" --repo 'x-cmd-pkgbuild/spinip' \
-          gh release download "x-cmd-0.9.9" --repo '$GITHUB_REPOSITORY' \
+            --pattern '*.pkg.tar.zst' --dir dist/pkgs || true
+          # 历史产物仍在本仓的 release 里（迁移完就能去掉这一条）
+          gh release download "x-cmd-0.9.9" --repo "$GITHUB_REPOSITORY" \
             --pattern '*-x86_64.pkg.tar.zst' \
-            --pattern 'x-cmd_*.pkg.tar.zst' --dir dist/pkgs
+            --pattern 'x-cmd_*.pkg.tar.zst' --dir dist/pkgs || true
           ls dist/pkgs
 
       - name: 生成索引
