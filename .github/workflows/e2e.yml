@@ -29,13 +29,18 @@ jobs:
       - name: 装依赖
         run: pacman -Sy --noconfirm --needed --disable-download-timeout curl git bash
 
-      - name: 配源并安装
+      - name: 配源并安装（db 签名 ⇒ SigLevel Required，不设 Never）
         run: |
           set -e
+          curl -fsSL https://www.x-cmd.com/pacman/keys/x-cmd-official-signkey.asc -o /tmp/x-cmd.asc
+          pacman-key --init
+          pacman-key --populate archlinux
+          pacman-key --add /tmp/x-cmd.asc
+          pacman-key --lsign-key 090ECB93E0F23E2E2977B60DA3C6C63357E361B5
           cat > /etc/pacman.conf <<'CONF'
           [options]
           Architecture = x86_64
-          SigLevel = Never
+          SigLevel = Required DatabaseRequired
           LocalFileSigLevel = Never
           [x-cmd]
           Server = https://www.x-cmd.com/pacman/
@@ -46,7 +51,7 @@ jobs:
       - name: 跑起来并断言
         run: |
           set -e
-          sh tools/assert-version.sh spinip 0.4.1
+          sh tools/assert-version.sh spinip 0.5.0
           sh tools/assert-version.sh token-actuary 0.1.2
           sh tools/assert-version.sh zhhz zhhz
           printf '简体中文\n' | zhhz --from cn-s --to cn-tw > /tmp/out.txt
