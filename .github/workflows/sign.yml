@@ -47,8 +47,11 @@ jobs:
         run: |
           set -e
           mkdir -p dist/pkgs
+          # 只取 x86_64 的（这个生态只发 x86_64）：repo-add 遇到同名不同架构
+          # 会当成重复而报错
           gh release download "${{ inputs.tag || 'x-cmd-0.9.9' }}" --repo "$GITHUB_REPOSITORY" \
-            --pattern '*.pkg.tar.zst' --dir dist/pkgs
+            --pattern '*-x86_64.pkg.tar.zst' \
+            --pattern 'x-cmd_*.pkg.tar.zst' --dir dist/pkgs
           ls dist/pkgs
 
       - name: 生成索引
