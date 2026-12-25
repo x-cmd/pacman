@@ -93,11 +93,10 @@ jobs:
           mkdir -p dist/db
           # db 里的 %FILENAME% 必须是**原名**（客户端按 Server + %FILENAME% 取包）
           # 但文件内容是签好的那一份 ⇒ 协议路径不变，字节是签过的
-          for f in dist/stage/*.x-cmd-signed.pkg.tar.zst; do
+          # pacman 用**分离签名**（<包名>.sig）⇒ 包本身不签名，名字也不变
+          for f in dist/stage/*.pkg.tar.zst; do
             [ -e "$f" ] || continue
-            base=$(basename "$f")
-            orig="${base%.x-cmd-signed.pkg.tar.zst}.pkg.tar.zst"
-            cp "$f" "dist/db/$orig"
+            cp "$f" "dist/db/$(basename "$f")"
           done
           ls dist/db
           ./tools/make-index.sh dist/db
