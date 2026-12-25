@@ -1,4 +1,4 @@
-# 给本仓的索引签名。
+# 给本仓的索引签名 —— 并把**包本身**也签了。
 #
 # 零 uses: —— 不用任何 action（含自家的），也没有第三方供应链面；
 # workflow 就是纯 shell，人人可读可审。
@@ -8,6 +8,15 @@
 #
 # 密钥：**仓库级** secret X_CMD_SIGN_KEY（armored GPG 私钥）
 #      —— 私钥只在 CI 里，本机不落盘。
+#
+# 为什么包也要签：`SigLevel = Required` 会去取 **<包名>.sig** ——
+# 包没签，pacman 直接不装（之前文档里让用户写 `Optional TrustAll`
+# 那是把问题藏起来）。pacman-key 没有 --sign，用 gpg 出分离签名。
+#
+# 产物：
+#   x-cmd.db / x-cmd.db.sig    索引与它的签名
+#   packages.json              映射表：<包名> / <包名>.sig → 本仓 release 的资产
+#   release <tag>              **签好的**包与 .sig（客户端拿到的就是这些）
 name: sign-index
 
 on:
@@ -30,7 +39,7 @@ jobs:
       - name: 装工具
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq apt-utils createrepo-c
+          sudo apt-get install -y -qq apt-utils createrepo-c gnupg
 
       - name: 取源码（代替 actions/checkout）
         env:
@@ -57,11 +66,44 @@ jobs:
             --pattern 'x-cmd_*.pkg.tar.zst' --dir dist/pkgs || true
           ls dist/pkgs
 
+      - name: 签包（客户端要 <包名>.sig）
+        env:
+          X_CMD_SIGN_KEY: ${{ secrets.X_CMD_SIGN_KEY }}
+        run: |
+          set -e
+          export GNUPGHOME=/tmp/xcmd-gpg
+          mkdir -p "$GNUPGHOME"; chmod 700 "$GNUPGHOME"
+          umask 077
+          printf '%s' "$X_CMD_SIGN_KEY" > /tmp/xcmd-key.asc
+          gpg --batch --import /tmp/xcmd-key.asc
+          rm -f /tmp/xcmd-key.asc
+          FPR=$(gpg --batch --list-secret-keys --with-colons | awk -F: '/^fpr:/ {print $10; exit}')
+          [ -n "$FPR" ] || { echo "取不到密钥指纹" >&2; exit 1; }
+          echo "签名钥匙：$FPR"
+          for f in dist/pkgs/*.pkg.tar.zst; do
+            gpg --batch --yes -u "$FPR" --detach-sign -o "$f.sig" "$f"
+            echo "  签了 $(basename "$f")"
+          done
+
+      - name: 上传签好的包（连同 .sig）
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -e
+          TAG="${TAG:-spinip-0.5.0}"
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" \
+                 --title "签好的 pacman 包 $TAG" --notes "由 sign-index workflow 生成"
+          gh release upload "$TAG" dist/pkgs/*.pkg.tar.zst dist/pkgs/*.pkg.tar.zst.sig \
+            --repo "$GITHUB_REPOSITORY" --clobber
+          echo "已上传到 release $TAG"
+
       - name: 生成索引
         run: |
           ./tools/make-index.sh dist/pkgs
           # 包本体不进本仓 ⇒ 生成完清掉
-          rm -rf dist/pkgs/*.pkg.tar.zst
+          rm -f dist/pkgs/*.pkg.tar.zst dist/pkgs/*.pkg.tar.zst.sig
 
       - name: 签名
         env:
@@ -76,4 +118,37 @@ jobs:
           git config user.email "edwin.jh.lee@gmail.com"
           git add -A
           git commit -m "签名：更新索引" || exit 0
+          git push origin HEAD:main
+
+      - name: 更新映射表（协议路径 → 本仓 release 的资产）
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -e
+          python3 - <<'PY'
+          import json, os, pathlib, subprocess
+          tag = os.environ.get("TAG", "spinip-0.5.0")
+          out = subprocess.run(["gh", "release", "view", tag, "--repo", "x-cmd/pacman",
+                                "--json", "assets"], capture_output=True, text=True, check=True).stdout
+          assets = json.loads(out)["assets"]
+          base = f"https://github.com/x-cmd/pacman/releases/download/{tag}/"
+          mapping = {}
+          for a in assets:
+              fn = a["name"]
+              # 包与它的 .sig 都要能被客户端取到（客户端按 <包名>.sig 找签名）
+              if fn.endswith(".pkg.tar.zst") or fn.endswith(".pkg.tar.zst.sig"):
+                  mapping[fn] = base + fn
+          p = pathlib.Path("packages.json")
+          d = json.loads(p.read_text()) if p.exists() else {"pacman": {}}
+          d["pacman"].update(mapping)
+          d["pacman"] = dict(sorted(d["pacman"].items()))
+          p.write_text(json.dumps(d, indent=2) + "\n")
+          print(f"映射 {len(mapping)} 条")
+          PY
+          # 映射表不进仓 ⇒ 客户端 302 不到包
+          git config user.name "edwinjhlee"
+          git config user.email "edwin.jh.lee@gmail.com"
+          git add packages.json
+          git commit -m "pacman：映射表指向签好的包" || exit 0
           git push origin HEAD:main
