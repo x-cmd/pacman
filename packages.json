@@ -1,11 +1,18 @@
 {
   "pacman": {
-    "spinip-0.3.0-1-x86_64.pkg.tar.zst": "https://github.com/x-cmd/pacman/releases/download/x-cmd-0.9.9/spinip-0.3.0-1-x86_64.pkg.tar.zst",
-    "spinip-0.4.1-1-x86_64.pkg.tar.zst": "https://github.com/x-cmd/pacman/releases/download/x-cmd-0.9.9/spinip-0.4.1-1-x86_64.pkg.tar.zst",
-    "spinip-0.5.0-1-x86_64.pkg.tar.zst": "https://github.com/x-cmd-pkgbuild/spinip/releases/download/spinip-0.5.0/spinip-0.5.0-1-x86_64.pkg.tar.zst",
-    "token-actuary-0.1.2-1-x86_64.pkg.tar.zst": "https://github.com/x-cmd/pacman/releases/download/x-cmd-0.9.9/token-actuary-0.1.2-1-x86_64.pkg.tar.zst",
-    "x-cmd_0.9.9_all.pkg.tar.zst": "https://github.com/x-cmd/pacman/releases/download/x-cmd-0.9.9/x-cmd_0.9.9_all.pkg.tar.zst",
-    "x-resvg-1.0.0-dev1-x86_64.pkg.tar.zst": "https://github.com/x-cmd/pacman/releases/download/x-cmd-0.9.9/x-resvg-1.0.0-dev1-x86_64.pkg.tar.zst",
-    "zhhz-0.8.4-1-x86_64.pkg.tar.zst": "https://github.com/x-cmd/pacman/releases/download/x-cmd-0.9.9/zhhz-0.8.4-1-x86_64.pkg.tar.zst"
+    "spinip-0.3.0-1-x86_64.pkg.tar.zst": "https://github.com/x-cmd/pacman/releases/download/spinip-0.5.0/spinip-0.3.0-1-x86_64.pkg.tar.zst",
+    "spinip-0.3.0-1-x86_64.pkg.tar.zst.sig": "https://github.com/x-cmd/pacman/releases/download/spinip-0.5.0/spinip-0.3.0-1-x86_64.pkg.tar.zst.sig",
+    "spinip-0.4.1-1-x86_64.pkg.tar.zst": "https://github.com/x-cmd/pacman/releases/download/spinip-0.5.0/spinip-0.4.1-1-x86_64.pkg.tar.zst",
+    "spinip-0.4.1-1-x86_64.pkg.tar.zst.sig": "https://github.com/x-cmd/pacman/releases/download/spinip-0.5.0/spinip-0.4.1-1-x86_64.pkg.tar.zst.sig",
+    "spinip-0.5.0-1-x86_64.pkg.tar.zst": "https://github.com/x-cmd/pacman/releases/download/spinip-0.5.0/spinip-0.5.0-1-x86_64.pkg.tar.zst",
+    "spinip-0.5.0-1-x86_64.pkg.tar.zst.sig": "https://github.com/x-cmd/pacman/releases/download/spinip-0.5.0/spinip-0.5.0-1-x86_64.pkg.tar.zst.sig",
+    "token-actuary-0.1.2-1-x86_64.pkg.tar.zst": "https://github.com/x-cmd/pacman/releases/download/spinip-0.5.0/token-actuary-0.1.2-1-x86_64.pkg.tar.zst",
+    "token-actuary-0.1.2-1-x86_64.pkg.tar.zst.sig": "https://github.com/x-cmd/pacman/releases/download/spinip-0.5.0/token-actuary-0.1.2-1-x86_64.pkg.tar.zst.sig",
+    "x-cmd_0.9.9_all.pkg.tar.zst": "https://github.com/x-cmd/pacman/releases/download/spinip-0.5.0/x-cmd_0.9.9_all.pkg.tar.zst",
+    "x-cmd_0.9.9_all.pkg.tar.zst.sig": "https://github.com/x-cmd/pacman/releases/download/spinip-0.5.0/x-cmd_0.9.9_all.pkg.tar.zst.sig",
+    "x-resvg-1.0.0-dev1-x86_64.pkg.tar.zst": "https://github.com/x-cmd/pacman/releases/download/spinip-0.5.0/x-resvg-1.0.0-dev1-x86_64.pkg.tar.zst",
+    "x-resvg-1.0.0-dev1-x86_64.pkg.tar.zst.sig": "https://github.com/x-cmd/pacman/releases/download/spinip-0.5.0/x-resvg-1.0.0-dev1-x86_64.pkg.tar.zst.sig",
+    "zhhz-0.8.4-1-x86_64.pkg.tar.zst": "https://github.com/x-cmd/pacman/releases/download/spinip-0.5.0/zhhz-0.8.4-1-x86_64.pkg.tar.zst",
+    "zhhz-0.8.4-1-x86_64.pkg.tar.zst.sig": "https://github.com/x-cmd/pacman/releases/download/spinip-0.5.0/zhhz-0.8.4-1-x86_64.pkg.tar.zst.sig"
   }
 }
