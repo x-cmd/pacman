@@ -1,0 +1,49 @@
+{
+  "pacman": {
+    "spinip": {
+      "0.5.0": {
+        "fingerprint": "253bf8191e068b3c982d3367726b7f93209e3ee838cf5ad00956fbb24761e8c0",
+        "mapping": {
+          "spinip-0.5.0-1-x86_64.pkg.tar.zst": "https://github.com/x-cmd-pkgbuild/spinip/releases/download/spinip-0.5.0/spinip-0.5.0-1-x86_64.pkg.tar.zst",
+          "spinip-0.5.0-1-x86_64.pkg.tar.zst.sig": "https://github.com/x-cmd-pkgbuild/spinip/releases/download/spinip-0.5.0/spinip-0.5.0-1-x86_64.pkg.tar.zst.sig"
+        },
+        "files": {
+          "spinip-0.5.0-1-x86_64.pkg.tar.zst": {
+            "plain": "https://github.com/x-cmd-pkgbuild/spinip/releases/download/spinip-0.5.0/spinip-0.5.0-1-x86_64.pkg.tar.zst",
+            "published": "https://github.com/x-cmd-pkgbuild/spinip/releases/download/spinip-0.5.0/spinip-0.5.0-1-x86_64.pkg.tar.zst"
+          }
+        }
+      }
+    },
+    "token-actuary": {
+      "0.1.2": {
+        "fingerprint": "52fb334e91d953a2b44e27f69b4857ee4a0d6c29a2ac3c6c2ad93a6bd582e54a",
+        "mapping": {
+          "token-actuary-0.1.2-1-x86_64.pkg.tar.zst": "https://github.com/x-cmd-pkgbuild/token-actuary/releases/download/token-actuary-0.1.2/token-actuary-0.1.2-1-x86_64.pkg.tar.zst",
+          "token-actuary-0.1.2-1-x86_64.pkg.tar.zst.sig": "https://github.com/x-cmd-pkgbuild/token-actuary/releases/download/token-actuary-0.1.2/token-actuary-0.1.2-1-x86_64.pkg.tar.zst.sig"
+        },
+        "files": {
+          "token-actuary-0.1.2-1-x86_64.pkg.tar.zst": {
+            "plain": "https://github.com/x-cmd-pkgbuild/token-actuary/releases/download/token-actuary-0.1.2/token-actuary-0.1.2-1-x86_64.pkg.tar.zst",
+            "published": "https://github.com/x-cmd-pkgbuild/token-actuary/releases/download/token-actuary-0.1.2/token-actuary-0.1.2-1-x86_64.pkg.tar.zst"
+          }
+        }
+      }
+    },
+    "zhhz": {
+      "0.8.4": {
+        "fingerprint": "8d38bbe15af0546c5d1708175158c3d4da2368d6df784507f1f89271a9e19665",
+        "mapping": {
+          "zhhz-0.8.4-1-x86_64.pkg.tar.zst": "https://github.com/x-cmd-pkgbuild/zhhz/releases/download/zhhz-0.8.4/zhhz-0.8.4-1-x86_64.pkg.tar.zst",
+          "zhhz-0.8.4-1-x86_64.pkg.tar.zst.sig": "https://github.com/x-cmd-pkgbuild/zhhz/releases/download/zhhz-0.8.4/zhhz-0.8.4-1-x86_64.pkg.tar.zst.sig"
+        },
+        "files": {
+          "zhhz-0.8.4-1-x86_64.pkg.tar.zst": {
+            "plain": "https://github.com/x-cmd-pkgbuild/zhhz/releases/download/zhhz-0.8.4/zhhz-0.8.4-1-x86_64.pkg.tar.zst",
+            "published": "https://github.com/x-cmd-pkgbuild/zhhz/releases/download/zhhz-0.8.4/zhhz-0.8.4-1-x86_64.pkg.tar.zst"
+          }
+        }
+      }
+    }
+  }
+}
